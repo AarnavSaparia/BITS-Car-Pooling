@@ -1,0 +1,30 @@
+{
+  "expo": {
+    "name": "BITS Carpool",
+    "slug": "bits-carpool",
+    "scheme": "bitscarpool",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#1C1D20",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "in.ac.bits-pilani.carpool"
+    },
+    "android": {
+      "package": "in.ac.bits_pilani.carpool",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/icon.png",
+        "backgroundColor": "#070A12"
+      }
+    },
+    "plugins": [
+      "expo-router"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    },
+    "icon": "./assets/icon.png"
+  }
+}

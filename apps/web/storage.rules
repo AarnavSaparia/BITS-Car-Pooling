@@ -1,0 +1,39 @@
+rules_version = '2';
+
+// Firebase Storage rules — the only check that actually protects a ticket.
+// Client-side validation in lib/firebase/storage.ts is UX, not security.
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    // Founder exception, mirroring firestore.rules.
+    function owner() {
+      return request.auth != null
+        && request.auth.token.email == 'faltuidapple@gmail.com';
+    }
+
+    // Tickets: one owner, their own folder, 5 MB, four content types.
+    match /tickets/{uid}/{fileName} {
+      allow read: if request.auth != null && (request.auth.uid == uid || owner());
+
+      allow create: if request.auth != null
+        && request.auth.uid == uid
+        && request.resource.size < 5 * 1024 * 1024
+        && request.resource.contentType in [
+             'image/png',
+             'image/jpeg',
+             'image/webp',
+             'application/pdf'
+           ];
+
+      // A ticket is parsed and then removed — the owner can delete, nobody else.
+      allow delete: if request.auth != null && (request.auth.uid == uid || owner());
+
+      allow update: if false;
+    }
+
+    // Everything else is closed. Add new paths explicitly, never with a wildcard.
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

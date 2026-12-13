@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="BITS Carpool">
+  <rect x="10" y="10" width="80" height="80" rx="26" fill="#5B8CFF"/>
+  <path d="M38 28h13a10.5 10.5 0 0 1 0 21H38z" fill="#070A12"/>
+  <path d="M38 49h14.5a10.5 10.5 0 0 1 0 21H38z" fill="#070A12"/>
+  <circle cx="73" cy="30" r="4.6" fill="#EDF1F7"/>
+</svg>

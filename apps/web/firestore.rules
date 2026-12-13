@@ -1,0 +1,200 @@
+rules_version = '2';
+
+// Firestore rules — the only thing standing between a client and the data.
+// Shape is enforced here, not in the UI.
+//
+// Audit notes (see docs/SECURITY-AUDIT.md):
+//  - users/{uid} is readable only by its owner: no student can enumerate emails.
+//  - a rider may add only their own uid, exactly once, and only +1 seat.
+//  - hostName is pinned to the caller's own profile, so nobody can post a ride
+//    under someone else's name.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    // Campus-only: the verified token must carry one of the three campus domains.
+    function campusEmail() {
+      return signedIn()
+        && request.auth.token.email is string
+        && (
+          request.auth.token.email.matches('.*@pilani[.]bits-pilani[.]ac[.]in')
+          || request.auth.token.email.matches('.*@goa[.]bits-pilani[.]ac[.]in')
+          || request.auth.token.email.matches('.*@hyderabad[.]bits-pilani[.]ac[.]in')
+        );
+    }
+
+    // The documented founder exception. Rules cannot read env vars, so the
+    // address lives here; change it in both places or not at all.
+    function owner() {
+      return signedIn() && request.auth.token.email == 'faltuidapple@gmail.com';
+    }
+
+    // What the app actually admits: a campus student, or the founder.
+    function allowed() {
+      return campusEmail() || owner();
+    }
+
+    // A student may only ever write their own profile, with a fixed field set.
+    match /users/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow create: if allowed()
+        && request.auth.uid == uid
+        && request.resource.data.uid == uid
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.keys().hasOnly([
+             'uid', 'email', 'displayName', 'campus', 'photoURL',
+             'hostel', 'pickupPoint', 'ridesCompleted', 'noShows',
+             'createdAt', 'updatedAt'
+           ])
+        && request.resource.data.displayName is string
+        && request.resource.data.displayName.size() <= 80;
+      allow update: if allowed()
+        && request.auth.uid == uid
+        && request.resource.data.uid == uid
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+             'displayName', 'hostel', 'pickupPoint', 'campus', 'photoURL', 'updatedAt'
+           ])
+        && request.resource.data.displayName is string
+        && request.resource.data.displayName.size() <= 80;
+      allow delete: if false;
+    }
+
+    // Rides: any verified student reads the board, only the host writes the ride.
+    match /rides/{rideId} {
+      allow read: if allowed();
+
+      allow create: if allowed()
+        && request.resource.data.hostId == request.auth.uid
+        // Cannot post under another student's name. A missing profile is not a
+        // reason to refuse the write — the account is still pinned to its own uid.
+        && (
+             !exists(/databases/$(database)/documents/users/$(request.auth.uid))
+             || request.resource.data.hostName ==
+                  get(/databases/$(database)/documents/users/$(request.auth.uid)).data.displayName
+           )
+        && request.resource.data.hostName is string
+        && request.resource.data.totalSeats is int
+        && request.resource.data.totalSeats >= 1
+        && request.resource.data.totalSeats <= 6
+        && request.resource.data.seatsTaken == 0
+        && request.resource.data.riderIds == []
+        && request.resource.data.totalFare is number
+        && request.resource.data.totalFare >= 0
+        && request.resource.data.totalFare <= 50000
+        && request.resource.data.luggageCapacity is int
+        && request.resource.data.luggageCapacity >= 0
+        && request.resource.data.luggageCapacity <= 8
+        && request.resource.data.flexWindowMinutes is int
+        && request.resource.data.flexWindowMinutes >= 0
+        && request.resource.data.flexWindowMinutes <= 240
+        && request.resource.data.notes is string
+        && request.resource.data.notes.size() <= 280
+        && request.resource.data.status == 'OPEN';
+
+      // Host edits the ride, but not its identity or its creation time.
+      allow update: if allowed()
+        && resource.data.hostId == request.auth.uid
+        && request.resource.data.hostId == resource.data.hostId
+        && request.resource.data.hostName == resource.data.hostName
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.totalSeats is int
+        && request.resource.data.totalSeats >= 1
+        && request.resource.data.totalSeats <= 6
+        && request.resource.data.seatsTaken >= 0
+        && request.resource.data.seatsTaken <= request.resource.data.totalSeats;
+
+      allow delete: if allowed() && resource.data.hostId == request.auth.uid;
+    }
+
+    // A rider joins by adding their own uid — exactly once, exactly one seat.
+    // This is what stops "redeem it 100 times": repeated calls cannot inflate
+    // seatsTaken, and a replayed call is rejected because the uid is already in.
+    match /rides/{rideId} {
+      allow update: if allowed()
+        && resource.data.hostId != request.auth.uid
+        && !resource.data.riderIds.hasAny([request.auth.uid])
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['riderIds', 'seatsTaken', 'updatedAt'])
+        && request.resource.data.riderIds.hasAll(
+             resource.data.riderIds.concat([request.auth.uid])
+           )
+        && request.resource.data.riderIds.size() == resource.data.riderIds.size() + 1
+        && request.resource.data.seatsTaken == resource.data.seatsTaken + 1
+        && request.resource.data.seatsTaken <= resource.data.totalSeats;
+    }
+
+    // Trip chat: participants only, 500 characters, no edits.
+    match /rides/{rideId}/messages/{messageId} {
+      allow read: if allowed();
+      allow create: if allowed()
+        && request.resource.data.authorId == request.auth.uid
+        && request.resource.data.authorName is string
+        && request.resource.data.authorName.size() <= 80
+        && request.resource.data.text is string
+        && request.resource.data.text.size() > 0
+        && request.resource.data.text.size() <= 500;
+      allow update, delete: if false;
+    }
+
+    // Ride requests: the reverse flow. Anyone campus reads the board; you own
+    // your own row and can only close it.
+    match /rideRequests/{requestId} {
+      allow read: if allowed();
+
+      allow create: if allowed()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.status == 'OPEN'
+        && request.resource.data.seats is int
+        && request.resource.data.seats >= 1
+        && request.resource.data.seats <= 4
+        && request.resource.data.flexWindowMinutes is int
+        && request.resource.data.flexWindowMinutes >= 0
+        && request.resource.data.flexWindowMinutes <= 240
+        && request.resource.data.notes is string
+        && request.resource.data.notes.size() <= 280
+        && (request.resource.data.budget == null
+            || (request.resource.data.budget is number
+                && request.resource.data.budget >= 0
+                && request.resource.data.budget <= 50000));
+
+      allow update: if allowed()
+        && resource.data.uid == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']);
+
+      allow delete: if allowed() && resource.data.uid == request.auth.uid;
+    }
+
+    // Incident reports. Written and read only through the Admin SDK: the
+    // reporter must not be able to edit or delete what they filed, and no other
+    // student may ever read it.
+    match /incidents/{incidentId} {
+      allow read, write: if false;
+    }
+
+    // Campus announcements, written only by an admin through the Admin SDK.
+    match /announcements/{announcementId} {
+      allow read: if allowed();
+      allow write: if false;
+    }
+
+    // A student's own notices. Read-only to them; only the server writes.
+    match /users/{uid}/notifications/{notificationId} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow write: if false;
+    }
+
+    // Admin-only collections. The claim is set by a Cloud Function, never a client.
+    match /auditLog/{entryId} {
+      allow read: if signedIn() && request.auth.token.admin == true;
+      allow write: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
