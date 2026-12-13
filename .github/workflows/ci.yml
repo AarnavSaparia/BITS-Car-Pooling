@@ -33,7 +33,7 @@ jobs:
         run: npm audit --audit-level=high
         continue-on-error: true
 
-  rules:
+    rules:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -51,6 +51,8 @@ jobs:
       - name: Install
         run: npm install --no-audit --no-fund
 
+      - name: Rules test tooling
+        run: npm install --no-save --legacy-peer-deps firebase-tools @firebase/rules-unit-testing
+
       - name: Firestore rules tests
-        working-directory: apps/web
-        run: npx firebase emulators:exec --only firestore --project bits-carpool-test "node tests/rules.test.mjs"
+        run: npx --no-install firebase emulators:exec --only firestore --project bits-carpool-test "node apps/web/tests/rules.test.mjs"
