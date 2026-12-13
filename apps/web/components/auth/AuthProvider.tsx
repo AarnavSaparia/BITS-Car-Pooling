@@ -13,6 +13,8 @@ import {
   GoogleAuthProvider,
   onAuthStateChanged,
   signInWithPopup,
+  signInWithRedirect,
+  getRedirectResult,
   signOut as firebaseSignOut,
   type User,
 } from 'firebase/auth';
@@ -123,37 +125,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return unsubscribe;
   }, []);
 
-  const signIn = useCallback(async () => {
-    setError(null);
-    const auth = getFirebaseAuth();
-    if (!auth) {
-      // The operator sees why in the server log; the student gets plain English.
-      console.warn('[auth] sign-in attempted with no Firebase config');
-      setError(userFacing('sign_in_unavailable').message);
-      return { ok: false };
-    }
-
-    try {
-      const provider = new GoogleAuthProvider();
-      // `hd` is a hint Google's account chooser respects, but it accepts a single
-      // domain. With several campuses allowed we drop it and rely on the
-      // server-side check, which is the one that actually decides.
-      provider.setCustomParameters({
-        prompt: 'select_account',
-        ...(ALLOWED_DOMAINS.length === 1 ? { hd: PRIMARY_DOMAIN } : {}),
-      });
-      const credential = await signInWithPopup(auth, provider);
-
-      if (!isAllowedEmail(credential.user.email)) {
-        // Bypassed the picker with a personal account: kill the session here and
-        // let the page show the rejection toast.
-        await firebaseSignOut(auth);
-        setError(domainRejectionMessage(credential.user.email));
+  const completeSignIn = useCallback(
+    async (signedIn: User): Promise<{ ok: boolean; next?: string }> => {
+      const auth = getFirebaseAuth();
+      if (!isAllowedEmail(signedIn.email)) {
+        if (auth) await firebaseSignOut(auth);
+        setError(domainRejectionMessage(signedIn.email));
         return { ok: false };
       }
 
-      const idToken = await credential.user.getIdToken(true);
-      // Double-submit: the readable cookie value must come back in the header.
+      const idToken = await signedIn.getIdToken(true);
       const csrf = document.cookie
         .split('; ')
         .find((entry) => entry.startsWith('__csrf='))
@@ -173,50 +154,95 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return { ok: true, next: data.role === 'admin' ? '/admin' : '/app' };
       }
 
+      if (response.status === 503) {
+        setDemoCookie();
+        setMode('demo');
+        return { ok: true, next: '/app' };
+      }
+
       const failure = (await response.json().catch(() => ({}))) as {
         message?: string;
         error?: string;
         reason?: string;
       };
-      const detail = [failure.error, failure.reason].filter(Boolean).join(' · ');
+      const detail = [failure.error, failure.reason].filter(Boolean).join(' \u00b7 ');
+      console.warn('[auth] session refused:', detail || response.status);
       setError(
         failure.message
           ? `${failure.message}${detail ? ` (${detail})` : ''}`
           : userFacing('sign_in_failed').message,
       );
       return { ok: false };
+    },
+    [],
+  );
 
-      if (response.status === 503) {
-        // Demo mode: no Admin SDK. The client gate still enforces the domain.
-        setDemoCookie();
-        setMode('demo');
-        return { ok: true, next: '/app' };
+  const prefersRedirect = () =>
+    typeof navigator !== 'undefined' &&
+    /Android|iPhone|iPad|iPod|Mobile|Silk|Opera Mini/i.test(navigator.userAgent);
+
+  const signIn = useCallback(async () => {
+    setError(null);
+    const auth = getFirebaseAuth();
+    if (!auth) {
+      console.warn('[auth] sign-in attempted with no Firebase config');
+      setError(userFacing('sign_in_unavailable').message);
+      return { ok: false };
+    }
+
+    try {
+      const provider = new GoogleAuthProvider();
+      provider.setCustomParameters({
+        prompt: 'select_account',
+        ...(ALLOWED_DOMAINS.length === 1 ? { hd: PRIMARY_DOMAIN } : {}),
+      });
+
+      if (prefersRedirect()) {
+        await signInWithRedirect(auth, provider);
+        return { ok: true };
       }
 
-      const data = (await response.json().catch(() => ({}))) as { error?: string };
-      console.warn('[auth] session route refused:', data.error);
-      setError(
-        data.error === 'wrong_domain'
-          ? userFacing('wrong_domain').message
-          : data.error === 'too_many_attempts'
-            ? userFacing('too_many_attempts').message
-            : userFacing('sign_in_failed').message,
-      );
-      return { ok: false };
+      const credential = await signInWithPopup(auth, provider);
+      return await completeSignIn(credential.user);
     } catch (cause) {
       const code = (cause as { code?: string }).code ?? '';
+
+      if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment') {
+        try {
+          await signInWithRedirect(auth, new GoogleAuthProvider());
+          return { ok: true };
+        } catch {
+          /* fall through */
+        }
+      }
+
       const message =
         code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request'
           ? 'Sign-in was cancelled.'
-          : code === 'auth/popup-blocked'
-            ? 'Your browser blocked the popup. Allow popups for this site and try again.'
+          : code === 'auth/unauthorized-domain'
+            ? 'This domain is not authorised for sign-in yet.'
             : `${userFacing('sign_in_failed').message}${code ? ` (${code})` : ''}`;
-      // Technical code stays in the console for whoever is debugging.
       if (code) console.warn('[auth] sign-in error:', code);
       setError(message);
       return { ok: false };
     }
-  }, []);
+  }, [completeSignIn]);
+
+  useEffect(() => {
+    const auth = getFirebaseAuth();
+    if (!auth) return;
+    let cancelled = false;
+    getRedirectResult(auth)
+      .then(async (result) => {
+        if (!result?.user || cancelled) return;
+        const outcome = await completeSignIn(result.user);
+        if (outcome.ok && outcome.next) window.location.replace(outcome.next);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [completeSignIn]);
 
   const signOut = useCallback(async () => {
     const auth = getFirebaseAuth();
