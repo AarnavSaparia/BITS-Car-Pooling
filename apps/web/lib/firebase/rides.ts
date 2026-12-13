@@ -48,6 +48,7 @@ export interface StudentProfile {
   pickupPoint: string | null;
   ridesCompleted: number;
   noShows: number;
+  tourSeenAt?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -222,6 +223,14 @@ export async function ensureStudentProfile(user: {
     },
     { merge: true },
   );
+}
+
+export async function markTourSeen(uid: string): Promise<void> {
+  const firestore = requireDb();
+  await updateDoc(doc(firestore, 'users', uid), {
+    tourSeenAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  });
 }
 
 export async function updateStudentProfile(

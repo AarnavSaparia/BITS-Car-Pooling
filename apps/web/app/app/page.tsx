@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { NotificationBell } from '@/components/app/NotificationBell';
 import { RideAlerts } from '@/components/app/RideAlerts';
+import { markTourSeen, subscribeMyProfile } from '@/lib/firebase/rides';
 import { Tour, type TourStep } from '@/components/app/Tour';
 import { AmbientBackdrop } from '@/components/AmbientBackdrop';
 import { RefractiveGlassCard } from '@/components/glass/RefractiveGlassCard';
@@ -36,8 +37,20 @@ export default function Page() {
   // First visit only. Replay lives in Profile.
   useEffect(() => {
     if (!user) return;
-    const seen = window.localStorage.getItem('pilot.tour.done');
-    if (!seen) setTour(true);
+    if (window.localStorage.getItem('pilot.tour.done')) return;
+    let cancelled = false;
+    const stop = subscribeMyProfile(user.uid, (profile) => {
+      if (cancelled) return;
+      if (profile?.tourSeenAt) {
+        window.localStorage.setItem('pilot.tour.done', profile.tourSeenAt);
+        return;
+      }
+      setTour(true);
+    });
+    return () => {
+      cancelled = true;
+      stop();
+    };
   }, [user]);
 
   useEffect(() => {
@@ -101,8 +114,9 @@ export default function Page() {
           steps={TOUR}
           onTab={(next) => setTab(next as TabId)}
           onDone={() => {
-            window.localStorage.setItem('pilot.tour.done', String(Date.now()));
+            window.localStorage.setItem('pilot.tour.done', new Date().toISOString());
             setTour(false);
+            if (user) void markTourSeen(user.uid).catch(() => undefined);
           }}
         />
       ) : null}
