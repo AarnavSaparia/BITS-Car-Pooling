@@ -26,14 +26,13 @@ jobs:
       - name: Build
         run: npm run build --workspace apps/web
         env:
-          # Build must succeed with no secrets: everything is read at runtime.
           NEXT_TELEMETRY_DISABLED: 1
 
       - name: Dependency audit (high and above)
         run: npm audit --audit-level=high
         continue-on-error: true
 
-    rules:
+  rules:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
