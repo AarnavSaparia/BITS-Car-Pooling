@@ -210,7 +210,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           ? 'Sign-in was cancelled.'
           : code === 'auth/popup-blocked'
             ? 'Your browser blocked the popup. Allow popups for this site and try again.'
-            : userFacing('sign_in_failed').message;
+            : `${userFacing('sign_in_failed').message}${code ? ` (${code})` : ''}`;
       // Technical code stays in the console for whoever is debugging.
       if (code) console.warn('[auth] sign-in error:', code);
       setError(message);
