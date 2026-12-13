@@ -173,6 +173,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return { ok: true, next: data.role === 'admin' ? '/admin' : '/app' };
       }
 
+      const failure = (await response.json().catch(() => ({}))) as {
+        message?: string;
+        error?: string;
+        reason?: string;
+      };
+      const detail = [failure.error, failure.reason].filter(Boolean).join(' · ');
+      setError(
+        failure.message
+          ? `${failure.message}${detail ? ` (${detail})` : ''}`
+          : userFacing('sign_in_failed').message,
+      );
+      return { ok: false };
+
       if (response.status === 503) {
         // Demo mode: no Admin SDK. The client gate still enforces the domain.
         setDemoCookie();
