@@ -29,6 +29,9 @@ export function GlassCanvas() {
     const host = hostRef.current;
     if (!host) return;
 
+    const smallScreen = window.matchMedia('(max-width: 640px)').matches;
+    if (smallScreen || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
     let renderer: THREE.WebGLRenderer;
     try {
       renderer = new THREE.WebGLRenderer({
@@ -48,6 +51,8 @@ export function GlassCanvas() {
     canvas.style.width = '100%';
     canvas.style.height = '100%';
     canvas.style.display = 'block';
+    canvas.style.opacity = '0';
+    canvas.style.transition = 'opacity 320ms ease-out';
     host.appendChild(canvas);
 
     const viewport = new THREE.Vector2(1, 1);
@@ -124,6 +129,7 @@ export function GlassCanvas() {
       uniforms.uTime.value = elapsed;
       measure();
       renderer.render(scene, camera);
+      if (canvas.style.opacity !== '1') canvas.style.opacity = '1';
     };
 
     let frame = 0;

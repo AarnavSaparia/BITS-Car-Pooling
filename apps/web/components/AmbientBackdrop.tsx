@@ -13,7 +13,14 @@ import { GlassCanvas } from './glass/GlassCanvas';
  */
 export function AmbientBackdrop() {
   return (
-    <div aria-hidden className="pointer-events-none fixed inset-0 -z-10">
+    <div
+      aria-hidden
+      className="pointer-events-none fixed inset-0 -z-10"
+      style={{
+        background:
+          'radial-gradient(120% 90% at 15% 0%, #14243f 0%, #0a1120 45%, #070a12 75%, #05070d 100%)',
+      }}
+    >
       <GlassCanvas />
     </div>
   );
