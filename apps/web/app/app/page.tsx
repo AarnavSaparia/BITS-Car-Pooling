@@ -1,7 +1,7 @@
 'use client';
 
 import { Logo } from '@/components/brand/Logo';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { NotificationBell } from '@/components/app/NotificationBell';
@@ -33,6 +33,7 @@ export default function Page() {
   const [pendingPrompt, setPendingPrompt] = useState<string | null>(null);
   const { user, mode, role, signOut } = useAuth();
   const [tour, setTour] = useState(false);
+  const tourDoneRef = useRef(false);
 
   // First visit only. Replay lives in Profile.
   useEffect(() => {
@@ -54,7 +55,10 @@ export default function Page() {
   }, [user]);
 
   useEffect(() => {
-    const replay = () => setTour(true);
+    const replay = () => {
+      tourDoneRef.current = false;
+      setTour(true);
+    };
     window.addEventListener('pilot:tour', replay);
     return () => window.removeEventListener('pilot:tour', replay);
   }, []);
