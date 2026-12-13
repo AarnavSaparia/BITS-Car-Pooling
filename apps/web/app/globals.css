@@ -15,7 +15,18 @@ body {
 }
 
 body {
-  background: var(--ink);
+  background-color: var(--ink);
+  background-image:
+    repeating-linear-gradient(
+      115deg,
+      rgba(91, 140, 255, 0.05) 0px,
+      rgba(91, 140, 255, 0.05) 1px,
+      transparent 1px,
+      transparent 54px
+    ),
+    radial-gradient(120% 90% at 15% 0%, #14243f 0%, #0a1120 45%, #070a12 75%, #05070d 100%);
+  background-attachment: fixed;
+  background-repeat: no-repeat, no-repeat;
   color: var(--cloud);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
