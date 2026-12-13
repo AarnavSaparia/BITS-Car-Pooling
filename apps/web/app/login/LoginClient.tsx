@@ -85,7 +85,9 @@ export default function LoginClient() {
     setBusy(true);
     const result = await signIn();
     setBusy(false);
-    if (result.ok) router.replace(result.next ?? next);
+    // Hard navigation: the session cookie was just written, and a client-side
+    // route change can race it — the middleware then bounces back to /login.
+    if (result.ok) window.location.assign(result.next ?? next);
   };
 
   const rejection = Boolean(error && /not a BITS address/i.test(error));
