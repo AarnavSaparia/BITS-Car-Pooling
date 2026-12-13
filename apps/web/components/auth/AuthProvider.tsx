@@ -152,7 +152,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return { ok: false };
       }
 
-      const idToken = await credential.user.getIdToken();
+      const idToken = await credential.user.getIdToken(true);
       // Double-submit: the readable cookie value must come back in the header.
       const csrf = document.cookie
         .split('; ')

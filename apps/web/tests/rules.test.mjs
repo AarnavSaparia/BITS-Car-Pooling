@@ -12,6 +12,8 @@
  */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
 import { doc, getDoc, setDoc, updateDoc, deleteDoc } from 'firebase/firestore';
 
@@ -23,7 +25,7 @@ const OUTSIDER = 'someone@gmail.com';
 
 const testEnv = await initializeTestEnvironment({
   projectId: 'bits-carpool-test',
-  firestore: { rules: readFileSync('firestore.rules', 'utf8'), host: '127.0.0.1', port: 8080 },
+  firestore: { rules: readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'firestore.rules'), 'utf8'), host: '127.0.0.1', port: 8080 },
 });
 
 const as = (email, uid) =>

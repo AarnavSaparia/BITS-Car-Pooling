@@ -135,11 +135,20 @@ export async function POST(request: NextRequest) {
     });
     response.cookies.delete(DEMO_SESSION_COOKIE);
     return response;
-  } catch {
-    // Expired, revoked or forged token — one answer for all three.
+  } catch (cause) {
+    const code =
+      typeof cause === 'object' && cause && 'code' in cause
+        ? String((cause as { code?: unknown }).code)
+        : 'unknown';
+    const detail = cause instanceof Error ? cause.message : String(cause);
+    console.error(`[session] refused: ${code} — ${detail.slice(0, 200)}`);
+
+    const serverSide = /credential|pem|decoder|private key|ENOTFOUND|ECONN|network/i.test(detail);
     return NextResponse.json(
-      { error: 'session_expired', message: 'Your session expired. Sign in again.' },
-      { status: 401, headers },
+      serverSide
+        ? { error: 'server_config', reason: code, message: 'Sign-in is not configured correctly on the server. Please contact the admin.' }
+        : { error: 'session_expired', reason: code, message: 'Your session expired. Sign in again.' },
+      { status: serverSide ? 503 : 401, headers },
     );
   }
 }
