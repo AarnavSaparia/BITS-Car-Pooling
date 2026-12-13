@@ -23,10 +23,14 @@ interface AdminCredentials {
   privateKey: string;
 }
 
+function clean(value: string | undefined): string {
+  return (value ?? '').trim().replace(/^["']+|["']+$/g, '').trim();
+}
+
 function credentials(): AdminCredentials | null {
-  const projectId = process.env.FIREBASE_ADMIN_PROJECT_ID;
-  const clientEmail = process.env.FIREBASE_ADMIN_CLIENT_EMAIL;
-  const privateKey = process.env.FIREBASE_ADMIN_PRIVATE_KEY?.replace(/\\n/g, '\n');
+  const projectId = clean(process.env.FIREBASE_ADMIN_PROJECT_ID);
+  const clientEmail = clean(process.env.FIREBASE_ADMIN_CLIENT_EMAIL);
+  const privateKey = clean(process.env.FIREBASE_ADMIN_PRIVATE_KEY).replace(/\\n/g, '\n');
 
   if (!projectId || !clientEmail || !privateKey) return null;
   return { projectId, clientEmail, privateKey };
