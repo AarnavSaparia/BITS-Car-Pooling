@@ -1,4 +1,4 @@
 /**
  * Visible build stamp, so a stale dev server is obvious without devtools.
  */
-export const BUILD_STAMP = 'v1.6.3 · sign-in diagnostics · built 2026-12-13';
+export const BUILD_STAMP = 'v1.7.0 · sign-in diagnostic build · built 2026-12-13';

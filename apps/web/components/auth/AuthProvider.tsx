@@ -216,12 +216,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
       }
 
+      const raw = cause instanceof Error ? `${cause.name}: ${cause.message}` : String(cause);
       const message =
         code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request'
           ? 'Sign-in was cancelled.'
-          : code === 'auth/unauthorized-domain'
-            ? 'This domain is not authorised for sign-in yet.'
-            : `${userFacing('sign_in_failed').message}${code ? ` (${code})` : ''}`;
+          : `${userFacing('sign_in_failed').message} [${code || raw.slice(0, 100)}]`;
       if (code) console.warn('[auth] sign-in error:', code);
       setError(message);
       return { ok: false };
