@@ -12,13 +12,15 @@ import { getAuth, type Auth } from 'firebase/auth';
 import { getFirestore, type Firestore } from 'firebase/firestore';
 import { getStorage, type FirebaseStorage } from 'firebase/storage';
 
+const env = (value: string | undefined): string => (value ?? '').trim();
+
 const config: FirebaseOptions = {
-  apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
-  authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
-  projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
-  storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET,
-  messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
-  appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
+  apiKey: env(process.env.NEXT_PUBLIC_FIREBASE_API_KEY),
+  authDomain: env(process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN),
+  projectId: env(process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID),
+  storageBucket: env(process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET),
+  messagingSenderId: env(process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID),
+  appId: env(process.env.NEXT_PUBLIC_FIREBASE_APP_ID),
 };
 
 export const isFirebaseConfigured = Boolean(
